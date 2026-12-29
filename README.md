@@ -31,6 +31,11 @@ scans over time.
 
 Both forms are produced by [`build.ps1`](#building).
 
+The application icon is embedded in the executable and appears in Explorer and shortcuts.
+To use the repository's social preview on GitHub, upload
+`src\NetScope\Assets\GitHub-social-preview.png` in the repository's **Settings > General >
+Social preview**. This changes link previews, not the repository owner's avatar.
+
 ### Portable (no installation)
 
 Copy `dist\portable\NetScope.exe` anywhere and run it. The first start takes a little longer while

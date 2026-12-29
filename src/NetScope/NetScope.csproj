@@ -5,6 +5,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>NetScope</AssemblyName>
     <Description>Network and IP scanner for Windows</Description>
+    <ApplicationIcon>Assets\NetScope.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- WPF0001: Application.ThemeMode (Windows 11 Fluent theme) is marked experimental. -->
