@@ -32,10 +32,11 @@ public static class MacResolver
 
     private static string Arp(IPAddress address)
     {
-        var mac = new byte[6];
+        // SendARP requires space for two ULONGs even for a six-byte Ethernet address.
+        var mac = new byte[8];
         var length = mac.Length;
         var target = BitConverter.ToUInt32(address.GetAddressBytes());
-        return SendARP(target, 0, mac, ref length) == 0 && length == 6 ? Format(mac) : "";
+        return SendARP(target, 0, mac, ref length) == 0 && length == 6 ? Format(mac.AsSpan(0, length)) : "";
     }
 
     private static IEnumerable<(IPAddress Address, IPAddress Mask, byte[] Mac)> LocalInterfaces() =>

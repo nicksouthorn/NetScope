@@ -123,6 +123,10 @@ Select a host to see each service and to type **Notes**. Notes are saved automat
 in later scans when both the IP and MAC address match. If a device has no discoverable MAC address
 (for example across a router), its note is matched on the IP address with a blank MAC.
 
+Deep scanning a host updates its existing row and details; it does not open a separate results
+window. Only responding services are shown. If none are found, the details panel says so and the
+status bar reports zero; a firewall or an unresponsive service can also prevent detection.
+
 ### Saving, opening and exporting
 
 - **File > Save** (Ctrl+S) writes a `.nsscan` file. New files go to `Documents\NetScope Scans` with a

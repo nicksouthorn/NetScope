@@ -151,13 +151,27 @@
                     <TextBlock Text="{Binding MacAddress}" />
                     <TextBlock Text="{Binding Manufacturer}" TextWrapping="Wrap" />
                 </StackPanel>
-                <ListBox Grid.Row="2" ItemsSource="{Binding Ports}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding Mode=OneTime}" TextWrapping="Wrap" />
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                <Grid Grid.Row="2">
+                    <ListBox ItemsSource="{Binding Ports}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Mode=OneTime}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock x:Name="NoServicesText" Text="No open services to display." Margin="12,8" IsHitTestVisible="False">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Ports.Count}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
                 <TextBlock Grid.Row="3" Text="Notes (kept while the IP and MAC address stay the same)" Margin="0,8,0,4"
                            TextWrapping="Wrap" />
                 <TextBox x:Name="NotesBox" Grid.Row="4" AcceptsReturn="True" TextWrapping="Wrap"

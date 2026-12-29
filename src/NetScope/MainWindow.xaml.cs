@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -192,6 +193,7 @@ public partial class MainWindow : Window, IActionContext
 
     private async Task ScanAsync(string targets, ScanOptions options, Action<IReadOnlyList<System.Net.IPAddress>> begin)
     {
+        var elapsed = Stopwatch.StartNew();
         _cancellation = new CancellationTokenSource();
         var token = _cancellation.Token;
         StartButton.IsEnabled = false;
@@ -205,17 +207,20 @@ public partial class MainWindow : Window, IActionContext
             begin(addresses);
 
             var done = 0;
+            var servicesFound = 0;
             Progress.Maximum = addresses.Count;
             Progress.Value = 0;
             ShowStatus($"Scanning {addresses.Count:N0} address(es)…");
             var progress = new Progress<HostResult>(host =>
             {
                 Progress.Value = ++done;
+                servicesFound += host.Ports.Count;
                 Show(host);
                 ShowStatus($"Scanned {done:N0} of {addresses.Count:N0}");
             });
             await Task.Run(() => new ScanEngine().ScanAsync(addresses, options, progress, token), token);
-            ShowStatus($"Finished: {done:N0} address(es) scanned in {(DateTimeOffset.Now - _scan.StartedAt).TotalSeconds:N0} s");
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background);
+            ShowStatus($"Finished: {done:N0} address(es) scanned in {elapsed.Elapsed.TotalSeconds:N0} s; {servicesFound:N0} open service(s)");
         }
         catch (OperationCanceledException)
         {
