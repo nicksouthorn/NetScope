@@ -20,6 +20,7 @@ public sealed class HostRow(HostResult result, Action<HostRow> notesChanged) : I
     public string MacAddress => Result.MacAddress;
     public string Manufacturer => Result.Manufacturer;
     public string Services => string.Join(", ", Result.Ports.Select(p => $"{p.Service} ({p.Port})"));
+    public string Groups => string.Join(", ", Result.Groups);
     public IReadOnlyList<PortResult> Ports => Result.Ports;
     public string NotesPreview => Result.Notes.ReplaceLineEndings(" ");
 
@@ -37,6 +38,12 @@ public sealed class HostRow(HostResult result, Action<HostRow> notesChanged) : I
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    public void SetGroups(IEnumerable<string> groups)
+    {
+        Result.Groups = [.. groups];
+        Changed(nameof(Groups));
+    }
 
     private void Changed([CallerMemberName] string? name = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

@@ -82,7 +82,8 @@ public static class ScanStore
                 && json.RootElement.TryGetProperty("format", out var format)
                 && format.ValueKind == JsonValueKind.String && format.GetString() == ScanDocument.CurrentFormat
                 && JsonSerializer.Deserialize<ScanDocument>(text, Json.Options) is { Hosts: not null } scan
-                && scan.Hosts.All(h => h is { Address: not null, Ports: not null }))
+                && scan.Hosts.All(h => h is { Address: not null, Ports: not null, Groups: not null }
+                    && h.Groups.All(g => !string.IsNullOrWhiteSpace(g) && !g.Any(char.IsControl))))
                 return scan;
         }
         catch (JsonException e)
@@ -91,6 +92,12 @@ public static class ScanStore
         }
         throw new InvalidDataException($"{Path.GetFileName(path)} is not a NetScope scan.");
     }
+}
+
+/// <summary>Builds the shared IP and MAC identity used for notes and groups.</summary>
+public static class DeviceIdentity
+{
+    public static string Key(string address, string mac) => $"{address}|{mac.ToUpperInvariant().Replace('-', ':')}";
 }
 
 /// <summary>
@@ -120,13 +127,11 @@ public sealed class NoteStore
         }
     }
 
-    private static string Key(string address, string mac) => $"{address}|{mac.ToUpperInvariant().Replace('-', ':')}";
-
-    public string? Get(string address, string mac) => _notes.GetValueOrDefault(Key(address, mac));
+    public string? Get(string address, string mac) => _notes.GetValueOrDefault(DeviceIdentity.Key(address, mac));
 
     public void Set(string address, string mac, string note)
     {
-        var key = Key(address, mac);
+        var key = DeviceIdentity.Key(address, mac);
         if (string.IsNullOrWhiteSpace(note)) _dirty |= _notes.Remove(key);
         else if (_notes.GetValueOrDefault(key) != note)
         {
@@ -147,6 +152,72 @@ public sealed class NoteStore
         if (!_dirty) return;
         Json.WriteFile(_path, _notes.OrderBy(n => IPv4.SortKey(n.Key.Split('|')[0])).ToDictionary());
         _dirty = false;
+    }
+}
+
+/// <summary>Persists group membership using the same IP and MAC identity as notes.</summary>
+public sealed class GroupStore
+{
+    private readonly string _path;
+    private readonly Dictionary<string, List<string>> _groups;
+    private bool _dirty;
+
+    public GroupStore(string? path = null)
+    {
+        _path = path ?? Path.Combine(AppPaths.DataFolder, "groups.json");
+        try
+        {
+            _groups = File.Exists(_path)
+                ? JsonSerializer.Deserialize<Dictionary<string, List<string>>>(File.ReadAllText(_path), Json.Options)
+                    ?? throw new InvalidDataException("The groups file does not contain a group dictionary.")
+                : [];
+            if (_groups.Any(pair => pair.Value is null || pair.Value.Any(name =>
+                string.IsNullOrWhiteSpace(name) || name.Any(char.IsControl))))
+                throw new InvalidDataException("The groups file contains an invalid group name.");
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException($"Unable to read group assignments from '{_path}'; the file was not changed.", e);
+        }
+    }
+
+    public IReadOnlyList<string>? Get(string address, string mac) =>
+        _groups.TryGetValue(DeviceIdentity.Key(address, mac), out var groups) ? groups.ToArray() : null;
+
+    public IEnumerable<string> Names => _groups.Values.SelectMany(groups => groups).Distinct(StringComparer.OrdinalIgnoreCase);
+
+    public void Set(string address, string mac, IEnumerable<string> groups)
+    {
+        var names = groups.Select(NormalizeName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var key = DeviceIdentity.Key(address, mac);
+        if (_groups.TryGetValue(key, out var existing) && existing.SequenceEqual(names)) return;
+        // Keep an empty entry so removing the last group also overrides older saved scans.
+        _groups[key] = names;
+        _dirty = true;
+    }
+
+    public void Apply(HostResult host)
+    {
+        if (Get(host.Address, host.MacAddress) is { } groups) host.Groups = [.. groups];
+        else if (host.Groups.Count > 0)
+        {
+            Set(host.Address, host.MacAddress, host.Groups);
+            host.Groups = [.. _groups[DeviceIdentity.Key(host.Address, host.MacAddress)]];
+        }
+    }
+
+    public void Flush()
+    {
+        if (!_dirty) return;
+        Json.WriteFile(_path, _groups.OrderBy(g => g.Key, StringComparer.Ordinal).ToDictionary());
+        _dirty = false;
+    }
+
+    public static string NormalizeName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Any(char.IsControl))
+            throw new ArgumentException("Enter a non-empty group name without control characters.", nameof(name));
+        return name.Trim();
     }
 }
 

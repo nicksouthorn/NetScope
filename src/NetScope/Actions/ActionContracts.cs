@@ -16,11 +16,17 @@ public interface IActionContext
     Window Owner { get; }
     /// <summary>The results currently held, including unsaved notes.</summary>
     ScanDocument CurrentScan { get; }
+    /// <summary>The selected hosts, including any selection outside the first row.</summary>
+    IReadOnlyList<HostResult> SelectedHosts { get; }
+    /// <summary>Known group names, including groups remembered from earlier scans.</summary>
+    IReadOnlyList<string> GroupNames { get; }
     /// <summary>Asks for a line of text; returns null if cancelled.</summary>
     string? Prompt(string title, string message, string initial = "");
     void ShowStatus(string message);
     /// <summary>Scans one host again and updates its row.</summary>
     void Rescan(string address, ScanDepth depth);
+    /// <summary>Adds or removes a group on the selected host identities.</summary>
+    void UpdateGroups(IReadOnlyList<HostResult> hosts, string group, bool add);
     /// <summary>Applies changed settings.</summary>
     void SettingsChanged();
 }
@@ -33,6 +39,8 @@ public interface IHostAction
     int Group { get; }
     /// <summary>Position within the group.</summary>
     int Order { get; }
+    /// <summary>Whether this action applies to a multiple-row selection.</summary>
+    bool SupportsMultiple => false;
     bool CanExecute(HostResult host) => true;
     void Execute(HostResult host, IActionContext context);
 }

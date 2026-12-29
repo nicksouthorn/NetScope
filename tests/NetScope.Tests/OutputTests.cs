@@ -94,6 +94,92 @@ public class OutputTests
     }
 
     [Fact]
+    public void GroupsPersistForTheSameAddressAndMacAndCanBeCleared()
+    {
+        using var folder = new TempFolder();
+        var path = folder.File("groups.json");
+        var store = new GroupStore(path);
+        store.Set("10.0.0.1", "aa-bb-cc-00-00-01", [" Pi-Cluster ", "IoT", "iot"]);
+        store.Flush();
+
+        var reloaded = new GroupStore(path);
+        var same = Host("10.0.0.1");
+        reloaded.Apply(same);
+        Assert.Equal(["Pi-Cluster", "IoT"], same.Groups);
+        Assert.Null(reloaded.Get("10.0.0.1", "AA:BB:CC:00:00:02"));
+        Assert.Null(reloaded.Get("10.0.0.2", "AA:BB:CC:00:00:01"));
+        Assert.Null(reloaded.Get("10.0.0.1", ""));
+
+        reloaded.Set(same.Address, same.MacAddress, []);
+        reloaded.Flush();
+        var oldScanHost = Host("10.0.0.1");
+        oldScanHost.Groups = ["Pi-Cluster"];
+        new GroupStore(path).Apply(oldScanHost);
+        Assert.Empty(oldScanHost.Groups);
+    }
+
+    [Fact]
+    public void InvalidGroupDataIsReportedWithoutOverwritingIt()
+    {
+        using var folder = new TempFolder();
+        var path = folder.File("groups.json");
+        File.WriteAllText(path, "{broken");
+
+        Assert.Throws<InvalidDataException>(() => new GroupStore(path));
+        Assert.Equal("{broken", File.ReadAllText(path));
+        Assert.Throws<ArgumentException>(() => GroupStore.NormalizeName(" \t "));
+    }
+
+    [Fact]
+    public void GroupsFromSavedScanAreRememberedUnlessLocalMembershipExists()
+    {
+        using var folder = new TempFolder();
+        var path = folder.File("groups.json");
+        var store = new GroupStore(path);
+        var imported = Host("10.0.0.1");
+        imported.Groups = [" Saved ", "saved"];
+        store.Apply(imported);
+        store.Flush();
+
+        var reloaded = new GroupStore(path);
+        var laterScan = Host("10.0.0.1");
+        reloaded.Apply(laterScan);
+        Assert.Equal(["Saved"], laterScan.Groups);
+        var oldScan = Host("10.0.0.1");
+        oldScan.Groups = ["Other"];
+        reloaded.Apply(oldScan);
+        Assert.Equal(["Saved"], oldScan.Groups);
+    }
+
+    [Fact]
+    public void GroupsAreFilteredSavedExportedAndCompared()
+    {
+        using var folder = new TempFolder();
+        var host = Host("10.0.0.1");
+        host.Groups = ["Pi-Cluster", "IoT"];
+        var other = Host("10.0.0.2");
+        Assert.True(new HostFilter(Group: "pi-cluster").Matches(host));
+        Assert.False(new HostFilter(Group: "pi-cluster").Matches(other));
+        Assert.True(new HostFilter(Group: "").Matches(other));
+        Assert.False(new HostFilter(Group: "").Matches(host));
+        Assert.True(new HostFilter(Search: "iot").Matches(host));
+
+        var scan = Scan(host);
+        var path = folder.File("scan.nsscan");
+        ScanStore.Save(scan, path);
+        Assert.Equal(host.Groups, ScanStore.Load(path).Hosts.Single().Groups);
+        Assert.Contains("Groups       : Pi-Cluster, IoT", Exporter.ToText(scan));
+        Assert.Contains("Pi-Cluster; IoT", Exporter.ToCsv(scan));
+        Assert.Contains("+  group: Pi-Cluster", ScanDiff.Compare(Scan(Host("10.0.0.1")), scan).Lines.Select(line => line.Unified));
+
+        host.Groups = ["=SUM(1,2)"];
+        Assert.Contains("\"'=SUM(1,2)\"", Exporter.ToCsv(scan));
+
+        File.WriteAllText(path, "{\"format\":\"netscope-scan-1\",\"hosts\":[{\"address\":\"10.0.0.1\",\"ports\":[]}]}");
+        Assert.Empty(ScanStore.Load(path).Hosts.Single().Groups);
+    }
+
+    [Fact]
     public void FiltersByPingAndServiceStatus()
     {
         var web = Host("10.0.0.1", ports: Web);
