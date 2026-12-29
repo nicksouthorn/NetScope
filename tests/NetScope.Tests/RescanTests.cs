@@ -30,7 +30,8 @@ public class RescanTests
                         Hosts = [new HostResult { Address = "127.0.0.1", IsUp = true, PingReplied = true }],
                     }, path);
 
-                    window = new MainWindow(new AppSettings { TimeoutMilliseconds = 100 }, new NoteStore(folder.File("notes.json")));
+                    window = new MainWindow(new AppSettings { TimeoutMilliseconds = 100 }, new NoteStore(folder.File("notes.json")),
+                        new GroupStore(folder.File("groups.json")));
                     window.OpenScan(path);
                     var results = (DataGrid)window.FindName("Results");
                     results.SelectedIndex = 0;

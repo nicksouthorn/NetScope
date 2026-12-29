@@ -15,7 +15,7 @@ public partial class App : Application
         var settings = AppSettings.Load();
         ThemeManager.Apply(settings.Theme);
 
-        var window = new MainWindow(settings, new NoteStore());
+        var window = new MainWindow(settings, new NoteStore(), new GroupStore());
         window.Show();
         // A scan file may be passed on the command line or dropped onto the program.
         if (e.Args.Length > 0) window.OpenScan(e.Args[0]);

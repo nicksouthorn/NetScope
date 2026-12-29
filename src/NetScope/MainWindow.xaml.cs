@@ -26,12 +26,17 @@ public partial class MainWindow : Window, IActionContext
 
     private readonly AppSettings _settings;
     private readonly NoteStore _notes;
+    private readonly GroupStore _groups;
     private readonly ObservableCollection<HostRow> _rows = [];
     private readonly ListCollectionView _view;
     private readonly IReadOnlyList<IHostAction> _hostActions = ActionRegistry.HostActions();
     private readonly DispatcherTimer _noteTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     private readonly Dictionary<string, HostRow> _index = [];
+    private readonly HashSet<string> _groupNames = new(StringComparer.OrdinalIgnoreCase);
+    private bool _updatingGroups;
+
+    private sealed record GroupOption(string Label, string? Group);
 
     private ScanDocument _scan = new();
     private int _up;
@@ -39,10 +44,11 @@ public partial class MainWindow : Window, IActionContext
     private bool _unsaved;
     private CancellationTokenSource? _cancellation;
 
-    public MainWindow(AppSettings settings, NoteStore notes)
+    public MainWindow(AppSettings settings, NoteStore notes, GroupStore groups)
     {
         _settings = settings;
         _notes = notes;
+        _groups = groups;
         InitializeComponent();
 
         _view = (ListCollectionView)CollectionViewSource.GetDefaultView(_rows);
@@ -52,6 +58,7 @@ public partial class MainWindow : Window, IActionContext
         _noteTimer.Tick += (_, _) => FlushNotes();
 
         FillLists();
+        RefreshGroupChoices();
         BuildToolsMenu();
         AddShortcuts();
         CheckThemeItem();
@@ -174,6 +181,7 @@ public partial class MainWindow : Window, IActionContext
         await ScanAsync(targets, options, addresses =>
         {
             _rows.Clear();
+            RefreshGroupChoices();
             _path = null;
             Title = "NetScope";
             _scan = new ScanDocument
@@ -249,12 +257,14 @@ public partial class MainWindow : Window, IActionContext
     private void Show(HostResult host)
     {
         _notes.Apply(host);
+        _groups.Apply(host);
         var existing = _index.GetValueOrDefault(host.Address);
-        var selected = existing is not null && Results.SelectedItem == existing;
+        var selected = existing is not null && Results.SelectedItems.Contains(existing);
         if (existing is not null) _rows.Remove(existing);
         var row = new HostRow(host, OnNotesChanged);
         _rows.Add(row);
-        if (selected) Results.SelectedItem = row;
+        AddGroupChoices(host.Groups);
+        if (selected && Results.Items.Contains(row)) Results.SelectedItems.Add(row);
         _unsaved = true;
         UpdateCounts();
     }
@@ -278,13 +288,14 @@ public partial class MainWindow : Window, IActionContext
 
     private void Filter_Changed(object sender, RoutedEventArgs e)
     {
-        if (_view is null || ServiceStateBox.SelectedValue is null || ServiceFilterBox.SelectedValue is null) return;
+        if (_view is null || _updatingGroups || ServiceStateBox.SelectedValue is null || ServiceFilterBox.SelectedValue is null) return;
         var filter = new HostFilter(
             (HostStateFilter)StateFilterBox.SelectedValue,
             (PingFilter)PingFilterBox.SelectedValue,
             (ServiceStateFilter)ServiceStateBox.SelectedValue,
             (string)ServiceFilterBox.SelectedValue,
-            SearchBox.Text);
+            SearchBox.Text,
+            (GroupFilterBox.SelectedItem as GroupOption)?.Group);
         _view.Filter = item => filter.Matches(((HostRow)item).Result);
         UpdateCounts();
     }
@@ -336,13 +347,47 @@ public partial class MainWindow : Window, IActionContext
         }
     }
 
+    private void RefreshGroupChoices()
+    {
+        _groupNames.Clear();
+        _groupNames.UnionWith(_groups.Names);
+        _groupNames.UnionWith(_rows.SelectMany(row => row.Result.Groups));
+        SetGroupChoices();
+    }
+
+    private void AddGroupChoices(IEnumerable<string> groups)
+    {
+        var changed = false;
+        foreach (var group in groups) changed |= _groupNames.Add(group);
+        if (changed) SetGroupChoices();
+    }
+
+    private void SetGroupChoices()
+    {
+        var selected = (GroupFilterBox.SelectedItem as GroupOption)?.Group;
+        var options = new List<GroupOption> { new("All groups", null), new("Ungrouped", "") };
+        options.AddRange(_groupNames.Order(StringComparer.OrdinalIgnoreCase).Select(name => new GroupOption($"Group: {name}", name)));
+        _updatingGroups = true;
+        try
+        {
+            GroupFilterBox.ItemsSource = options;
+            GroupFilterBox.SelectedItem = options.FirstOrDefault(option =>
+                string.Equals(option.Group, selected, StringComparison.OrdinalIgnoreCase)) ?? options[0];
+        }
+        finally { _updatingGroups = false; }
+        Filter_Changed(this, new RoutedEventArgs());
+    }
+
     // ----- context menu -----
 
     /// <summary>Right-clicking selects the row the menu will act on.</summary>
     private void Results_RightButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (ItemsControl.ContainerFromElement(Results, (DependencyObject)e.OriginalSource) is DataGridRow row)
+        if (ItemsControl.ContainerFromElement(Results, (DependencyObject)e.OriginalSource) is DataGridRow row && !row.IsSelected)
+        {
+            Results.SelectedItems.Clear();
             row.IsSelected = true;
+        }
     }
 
     private void Results_ContextMenuOpening(object sender, ContextMenuEventArgs e)
@@ -359,7 +404,11 @@ public partial class MainWindow : Window, IActionContext
         {
             if (group is not null && group != action.Group) menu.Items.Add(new Separator());
             group = action.Group;
-            var item = new MenuItem { Header = action.Header, IsEnabled = action.CanExecute(row.Result) };
+            var item = new MenuItem
+            {
+                Header = action.Header,
+                IsEnabled = action.CanExecute(row.Result) && (Results.SelectedItems.Count == 1 || action.SupportsMultiple),
+            };
             item.Click += (_, _) => Run(() => action.Execute(row.Result, this));
             menu.Items.Add(item);
         }
@@ -394,6 +443,7 @@ public partial class MainWindow : Window, IActionContext
     {
         if (_cancellation is not null || !ConfirmDiscard()) return;
         _rows.Clear();
+        RefreshGroupChoices();
         _scan = new();
         _path = null;
         _unsaved = false;
@@ -413,12 +463,19 @@ public partial class MainWindow : Window, IActionContext
     public void OpenScan(string path) => Run(() =>
     {
         var scan = ScanStore.Load(path);
-        _rows.Clear();
-        _scan = scan;
         foreach (var host in scan.Hosts)
         {
             _notes.Apply(host);
+            _groups.Apply(host);
+        }
+        _groups.Flush();
+        _rows.Clear();
+        RefreshGroupChoices();
+        _scan = scan;
+        foreach (var host in scan.Hosts)
+        {
             _rows.Add(new HostRow(host, OnNotesChanged));
+            AddGroupChoices(host.Groups);
         }
         _path = Path.GetFullPath(path);
         _unsaved = false;
@@ -433,6 +490,7 @@ public partial class MainWindow : Window, IActionContext
     private void Save_Click(object sender, RoutedEventArgs e) => Run(() =>
     {
         if (_rows.Count == 0) return;
+        _groups.Flush();
         if (_path is null) _path = ScanStore.SaveNew(CurrentScan, AppPaths.DefaultScanFolder);
         else ScanStore.Save(CurrentScan, _path);
         Saved();
@@ -448,6 +506,7 @@ public partial class MainWindow : Window, IActionContext
             InitialDirectory = ExistingScanFolder(),
         };
         if (dialog.ShowDialog(this) != true) return;
+        _groups.Flush();
         ScanStore.Save(CurrentScan, dialog.FileName);
         _path = dialog.FileName;
         Saved();
@@ -496,6 +555,13 @@ public partial class MainWindow : Window, IActionContext
             e.Cancel = true;
             return;
         }
+        try { _groups.Flush(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowError("Groups could not be saved: " + ex.Message);
+            e.Cancel = true;
+            return;
+        }
         _cancellation?.Cancel();
         FlushNotes();
     }
@@ -522,6 +588,56 @@ public partial class MainWindow : Window, IActionContext
     }
 
     public AppSettings Settings => _settings;
+
+    public IReadOnlyList<HostResult> SelectedHosts =>
+        Results.SelectedItems.Cast<HostRow>().Select(row => row.Result).ToArray();
+
+    public IReadOnlyList<string> GroupNames => _groupNames.Order(StringComparer.OrdinalIgnoreCase).ToArray();
+
+    public void UpdateGroups(IReadOnlyList<HostResult> hosts, string group, bool add)
+    {
+        group = GroupStore.NormalizeName(group);
+        if (hosts.Count == 0) throw new InvalidOperationException("Select at least one address.");
+
+        var rows = new List<HostRow>();
+        foreach (var host in hosts)
+        {
+            if (!_index.TryGetValue(host.Address, out var row)
+                || DeviceIdentity.Key(row.Address, row.MacAddress) != DeviceIdentity.Key(host.Address, host.MacAddress))
+                throw new InvalidOperationException("The selected results changed. Select the addresses again and retry.");
+            rows.Add(row);
+        }
+
+        var changed = 0;
+        foreach (var row in rows)
+        {
+            var names = row.Result.Groups.ToList();
+            if (add)
+            {
+                if (names.Contains(group, StringComparer.OrdinalIgnoreCase)) continue;
+                names.Add(group);
+            }
+            else if (names.RemoveAll(name => string.Equals(name, group, StringComparison.OrdinalIgnoreCase)) == 0)
+                continue;
+            _groups.Set(row.Address, row.MacAddress, names);
+            row.SetGroups(names);
+            changed++;
+        }
+
+        if (changed > 0)
+        {
+            _unsaved |= _path is not null;
+            RefreshGroupChoices();
+        }
+        try { _groups.Flush(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new IOException("Groups were changed in the results but could not be saved. Retry before closing.", ex);
+        }
+        ShowStatus(changed == 0
+            ? add ? "The selected addresses already belong to that group." : "None of the selected addresses belong to that group."
+            : $"{(add ? "Added" : "Removed")} group '{group}' {(add ? "to" : "from")} {changed:N0} address(es).");
+    }
 
     // Window.Owner is the parent window; actions want this window.
     Window IActionContext.Owner => this;

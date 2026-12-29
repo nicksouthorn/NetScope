@@ -2,10 +2,11 @@ using System.Diagnostics;
 using System.Windows;
 using NetScope.Core.Integration;
 using NetScope.Core.Models;
+using NetScope.Views;
 
 namespace NetScope.Actions;
 
-// Groups: 1 remote sessions, 2 file shares, 3 diagnostics, 4 clipboard.
+// Groups: 0 group membership, 1 remote sessions, 2 file shares, 3 diagnostics, 4 clipboard.
 
 /// <summary>Starts programs without going through a shell, so arguments are never reinterpreted.</summary>
 internal static class Launcher
@@ -19,6 +20,43 @@ internal static class Launcher
         foreach (var argument in command.Arguments) info.ArgumentList.Add(argument);
         Process.Start(info)?.Dispose();
     }
+}
+
+internal static class GroupActions
+{
+    public static void Open(IActionContext context, bool add)
+    {
+        var hosts = context.SelectedHosts;
+        if (hosts.Count == 0) throw new InvalidOperationException("Select at least one address.");
+        var names = add ? context.GroupNames : hosts.SelectMany(h => h.Groups)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (!add && names.Count == 0)
+        {
+            context.ShowStatus("The selected addresses do not belong to any groups.");
+            return;
+        }
+
+        var name = GroupDialog.Ask(context.Owner, hosts.Count, names, add);
+        if (name is not null) context.UpdateGroups(hosts, name, add);
+    }
+}
+
+public sealed class AddGroupAction : IHostAction
+{
+    public string Header => "Add to group…";
+    public int Group => 0;
+    public int Order => 1;
+    public bool SupportsMultiple => true;
+    public void Execute(HostResult host, IActionContext context) => GroupActions.Open(context, true);
+}
+
+public sealed class RemoveGroupAction : IHostAction
+{
+    public string Header => "Remove from group…";
+    public int Group => 0;
+    public int Order => 2;
+    public bool SupportsMultiple => true;
+    public void Execute(HostResult host, IActionContext context) => GroupActions.Open(context, false);
 }
 
 public sealed class SshAction : IHostAction

@@ -149,6 +149,7 @@ public static class ScanDiff
         };
         lines.AddRange(host.Ports.OrderBy(p => p.Port).ThenBy(p => p.Protocol).Select(p => $"  port {p}"));
         lines.AddRange(host.Notes.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(n => $"  note: {n}"));
+        lines.AddRange(host.Groups.Order(StringComparer.OrdinalIgnoreCase).Select(g => $"  group: {g}"));
         return lines;
     }
 

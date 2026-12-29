@@ -40,6 +40,7 @@ public sealed class HostResult
     public string Hostname { get; set; } = "";
     public List<PortResult> Ports { get; set; } = [];
     public string Notes { get; set; } = "";
+    public List<string> Groups { get; set; } = [];
 }
 
 /// <summary>The settings for one scan run.</summary>

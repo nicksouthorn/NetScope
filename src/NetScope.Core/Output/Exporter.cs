@@ -40,6 +40,7 @@ public static class Exporter
             if (host.Hostname.Length > 0) text.AppendLine($"  Hostname     : {host.Hostname}");
             if (host.MacAddress.Length > 0) text.AppendLine($"  MAC          : {host.MacAddress}");
             if (host.Manufacturer.Length > 0) text.AppendLine($"  Manufacturer : {host.Manufacturer}");
+            if (host.Groups.Count > 0) text.AppendLine($"  Groups       : {string.Join(", ", host.Groups)}");
             foreach (var port in host.Ports) text.AppendLine($"  Open         : {port}");
             if (host.Notes.Length > 0)
                 text.AppendLine($"  Notes        : {host.Notes.ReplaceLineEndings(Environment.NewLine + "                 ")}");
@@ -49,13 +50,13 @@ public static class Exporter
 
     public static string ToCsv(ScanDocument scan)
     {
-        var csv = new StringBuilder("IP Address,Status,Ping,Ping ms,Hostname,MAC Address,Manufacturer,Open Services,Notes\r\n");
+        var csv = new StringBuilder("IP Address,Status,Ping,Ping ms,Hostname,MAC Address,Manufacturer,Open Services,Notes,Groups\r\n");
         foreach (var h in scan.Hosts)
         {
             string[] fields =
             [
                 h.Address, h.IsUp ? "up" : "down", h.PingReplied ? "reply" : "no reply", h.PingMilliseconds?.ToString() ?? "",
-                h.Hostname, h.MacAddress, h.Manufacturer, string.Join("; ", h.Ports), h.Notes,
+                h.Hostname, h.MacAddress, h.Manufacturer, string.Join("; ", h.Ports), h.Notes, string.Join("; ", h.Groups),
             ];
             csv.AppendJoin(',', fields.Select(CsvField)).Append("\r\n");
         }

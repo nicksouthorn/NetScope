@@ -70,6 +70,8 @@
             <TextBlock Text="Service" Style="{StaticResource Label}" />
             <ComboBox x:Name="ServiceFilterBox" Width="200" SelectionChanged="Filter_Changed" />
             <ComboBox x:Name="ServiceStateBox" Width="160" Margin="6,0,0,0" SelectionChanged="Filter_Changed" />
+            <TextBlock Text="Group" Style="{StaticResource Label}" />
+            <ComboBox x:Name="GroupFilterBox" Width="180" DisplayMemberPath="Label" SelectedValuePath="Group" SelectionChanged="Filter_Changed" />
             <TextBlock Text="Search" Style="{StaticResource Label}" />
             <TextBox x:Name="SearchBox" Width="220" VerticalContentAlignment="Center" TextChanged="Filter_Changed" />
         </WrapPanel>
@@ -93,7 +95,7 @@
                 <ColumnDefinition Width="340" MinWidth="220" />
             </Grid.ColumnDefinitions>
 
-            <DataGrid x:Name="Results" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+            <DataGrid x:Name="Results" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended"
                       HeadersVisibility="Column" GridLinesVisibility="Horizontal" CanUserReorderColumns="True"
                       EnableRowVirtualization="True" SelectionChanged="Results_SelectionChanged"
                       ContextMenuOpening="Results_ContextMenuOpening"
@@ -102,7 +104,7 @@
                     <ContextMenu />
                 </DataGrid.ContextMenu>
                 <DataGrid.Columns>
-                    <DataGridTemplateColumn Header="Status" SortMemberPath="Status" Width="76">
+                    <DataGridTemplateColumn Header="Status" SortMemberPath="Status" Width="70" MinWidth="60">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -123,13 +125,14 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="IP address" Binding="{Binding Address}" SortMemberPath="SortKey" Width="115" ElementStyle="{StaticResource CellText}" />
-                    <DataGridTextColumn Header="Host name" Binding="{Binding Hostname}" Width="150" ElementStyle="{StaticResource CellText}" />
-                    <DataGridTextColumn Header="Ping" Binding="{Binding Ping}" SortMemberPath="PingSort" Width="80" ElementStyle="{StaticResource CellText}" />
-                    <DataGridTextColumn Header="MAC address" Binding="{Binding MacAddress}" Width="135" ElementStyle="{StaticResource CellText}" />
-                    <DataGridTextColumn Header="Manufacturer" Binding="{Binding Manufacturer}" Width="160" ElementStyle="{StaticResource CellText}" />
-                    <DataGridTextColumn Header="Open services" Binding="{Binding Services}" Width="*" MinWidth="160" ElementStyle="{StaticResource CellText}" />
-                    <DataGridTextColumn Header="Notes" Binding="{Binding NotesPreview, Mode=OneWay}" Width="130" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="IP address" Binding="{Binding Address}" SortMemberPath="SortKey" Width="115" MinWidth="100" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Host name" Binding="{Binding Hostname}" Width="120" MinWidth="100" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Ping" Binding="{Binding Ping}" SortMemberPath="PingSort" Width="70" MinWidth="55" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="MAC address" Binding="{Binding MacAddress}" Width="130" MinWidth="115" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Manufacturer" Binding="{Binding Manufacturer}" Width="135" MinWidth="110" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Open services" Binding="{Binding Services}" Width="*" MinWidth="140" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Groups" Binding="{Binding Groups}" Width="130" MinWidth="100" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Notes" Binding="{Binding NotesPreview, Mode=OneWay}" Width="120" MinWidth="100" ElementStyle="{StaticResource CellText}" />
                 </DataGrid.Columns>
             </DataGrid>
 

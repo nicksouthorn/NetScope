@@ -19,6 +19,7 @@ scans over time.
 - Scan depths from a simple ping to ports 1-1024, or a search for particular services.
 - Shows IP address, host name, MAC address, manufacturer, ping time and open services.
 - Free-text notes that stay with a device while its IP **and** MAC address are unchanged.
+- Assign one or more named groups to selected devices and filter the results by group.
 - Filters by ping reply, host state, service status and free text.
 - Saves scans under unique names; exports text, CSV or JSON.
 - Compares two scans (or any two text files) in a git-style diff.
@@ -116,12 +117,24 @@ devices that block ping are still listed.
 
 ### Results, filters and notes
 
-The list shows hosts that are up. Use **Show**, **Ping**, **Service** and **Search** to change what is
+The list shows hosts that are up. Use **Show**, **Ping**, **Service**, **Group** and **Search** to change what is
 listed; for example choose *SSH server* and *Open* to list only SSH servers.
 
 Select a host to see each service and to type **Notes**. Notes are saved automatically and reappear
 in later scans when both the IP and MAC address match. If a device has no discoverable MAC address
 (for example across a router), its note is matched on the IP address with a blank MAC.
+
+To group devices, select rows using Ctrl or Shift, right-click a selected row, and choose
+**Add to group**. Enter a group name or choose an existing one. An address can belong to multiple
+groups; **Remove from group** removes just the selected group. The **Groups** column shows each
+address's memberships, and the **Group** filter selects one group or ungrouped addresses. Group
+names are case-insensitive.
+
+Groups are saved automatically in `%APPDATA%\NetScope\groups.json` (or `NETSCOPE_DATA`) and
+reappear when both IP and MAC match, just like notes. An unknown MAC is matched as blank. Groups
+are also included in saved scans and text, CSV and JSON exports. When opening a saved scan, a
+locally remembered assignment for the same IP and MAC takes precedence; otherwise, the saved
+groups are remembered for future scans.
 
 Deep scanning a host updates its existing row and details; it does not open a separate results
 window. Only responding services are shown. If none are found, the details panel says so and the
@@ -150,6 +163,7 @@ appear as changes.
 
 | Entry | Opens |
 | --- | --- |
+| Add to group / Remove from group | Change group membership for the selected addresses |
 | Open SSH session | OpenSSH, PuTTY or your own client (see Settings) |
 | Open in web browser / Remote Desktop | Default browser / `mstsc` |
 | Browse SMB shares, Open a named SMB share | `\\address` or `\\address\share` in Explorer |
@@ -230,6 +244,10 @@ If PowerShell refuses to run the script:
 The tests cover target parsing, port lists, the scan engine and probes (against temporary servers on
 the loopback address), storage and notes, filtering, export, diff and command construction. They need
 no network. Add tests beside the existing ones in `tests\NetScope.Tests`.
+
+GitHub Actions runs the solution's tests on Windows in both Debug and Release for pushes and pull
+requests. The **.NET Desktop CI** workflow can also be started manually from the Actions tab; its
+test result files are retained for seven days. It does not sign or package the application.
 
 ### Adding a menu entry
 
