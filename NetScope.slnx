@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NetScope.Core/NetScope.Core.csproj" />
+    <Project Path="src/NetScope/NetScope.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NetScope.Tests/NetScope.Tests.csproj" />
+  </Folder>
+</Solution>

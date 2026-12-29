@@ -1,0 +1,11 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Colours the built-in theme does not provide. Dark.xaml defines the same keys. -->
+    <SolidColorBrush x:Key="UpBrush" Color="#1A7F37" />
+    <SolidColorBrush x:Key="DownBrush" Color="#8C959F" />
+    <SolidColorBrush x:Key="DiffAddedBrush" Color="#DAFBE1" />
+    <SolidColorBrush x:Key="DiffRemovedBrush" Color="#FFEBE9" />
+    <SolidColorBrush x:Key="DiffHeaderBrush" Color="#DDF4FF" />
+    <SolidColorBrush x:Key="DiffTextBrush" Color="#1F2328" />
+    <SolidColorBrush x:Key="DiffNumberBrush" Color="#6E7781" />
+</ResourceDictionary>
