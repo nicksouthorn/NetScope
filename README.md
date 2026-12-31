@@ -26,7 +26,7 @@ scans over time.
 - Right-click actions: SSH, web, Remote Desktop, SMB and NFS shares, ping, trace route, rescan.
 - Light, dark and follow-Windows themes.
 
-<img width="3838" height="2076" alt="image" src="https://github.com/user-attachments/assets/1b449a44-9b23-41da-995c-b737df75f38f" />
+<img width="3838" height="2076" alt="image" src="https://github.com/user-attachments/assets/be47bbb5-e4ae-4964-9fea-24a34821c77d" />
 
 
 ## Installation
