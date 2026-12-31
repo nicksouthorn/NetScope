@@ -26,6 +26,9 @@ scans over time.
 - Right-click actions: SSH, web, Remote Desktop, SMB and NFS shares, ping, trace route, rescan.
 - Light, dark and follow-Windows themes.
 
+<img width="3838" height="2076" alt="image" src="https://github.com/user-attachments/assets/1b449a44-9b23-41da-995c-b737df75f38f" />
+
+
 ## Installation
 
 **Requirements:** 64-bit Windows 10 or 11. .NET does not need to be installed.
